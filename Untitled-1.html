@@ -1,0 +1,688 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis Comparativo de Vehículos Eléctricos: Volvo EX30 y Rivales</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Neutral Harmony (Background: #f8f7f2, Text: #2c3e50, Primary: #4a69bd, Accent: #e67e22) -->
+    <!-- Application Structure Plan: Se ha diseñado una SPA con una estructura temática y fluida. En lugar de un informe estático, el usuario llega a un "Panel de Control" interactivo. La primera sección es un comparador directo donde el usuario selecciona vehículos para ver sus datos clave y un gráfico radar que resume sus fortalezas y debilidades. Esto permite una síntesis rápida. Las secciones subsiguientes ("Análisis Detallado") permiten una inmersión profunda en áreas específicas como rendimiento, costo y calidad, utilizando gráficos de barras y tarjetas informativas. Finalmente, la sección "Veredicto" ofrece una conclusión y recomendaciones personalizadas. Esta estructura se eligió porque atiende a dos tipos de usuarios: el que busca una respuesta rápida (el comparador) y el que desea investigar a fondo (análisis detallado), todo en una sola vista sin recargar la página. -->
+    <!-- Visualization & Content Choices:
+    - Info: Comparativa multi-atributo (precio, autonomía, potencia, garantía). Goal: Comparar fortalezas generales. Viz: Radar Chart. Interaction: Selección de vehículos vía checkboxes que actualizan el gráfico dinámicamente. Justification: Permite ver el "perfil" de cada vehículo de un vistazo. Library: Chart.js.
+    - Info: Autonomía y Tiempos de Carga. Goal: Comparar métricas de rendimiento clave. Viz: Gráficos de Barras Horizontales. Interaction: Tooltips al pasar el ratón. Justification: Comparación directa y clara de valores numéricos. Library: Chart.js.
+    - Info: Costo inicial y Garantías. Goal: Analizar el valor a largo plazo. Viz: Gráfico de Barras y tarjetas de texto. Interaction: Visualización estática clara. Justification: Los costos y garantías son datos duros que se presentan mejor de forma directa. Library: Chart.js / HTML+Tailwind.
+    - Info: Calidad y Veredicto. Goal: Ofrecer análisis cualitativo y recomendaciones. Viz: Tarjetas de texto estilizadas. Interaction: Navegación por secciones. Justification: El contenido cualitativo requiere una presentación textual clara y bien estructurada. Library: HTML+Tailwind.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f7f2;
+            color: #2c3e50;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 400px;
+            }
+        }
+
+        .nav-button.active {
+            background-color: #4a69bd;
+            color: #ffffff;
+        }
+
+        .nav-button {
+            transition: all 0.3s ease;
+        }
+
+        .loading {
+            border: 4px solid #f3f3f3;
+            border-top: 4px solid #4a69bd;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+</head>
+
+<body class="antialiased">
+    <header class="bg-white shadow-md sticky top-0 z-50">
+        <div class="container mx-auto px-6 py-4">
+            <h1 class="text-2xl md:text-3xl font-bold text-[#2c3e50]">Comparador de Autos Eléctricos</h1>
+            <p class="text-sm md:text-base text-gray-600">Volvo EX30 vs. Sus Rivales Clave en México</p>
+        </div>
+    </header>
+
+    <main class="container mx-auto px-6 py-8">
+        <div id="intro" class="text-center mb-12">
+            <h2 class="text-3xl font-bold mb-4 text-[#4a69bd]">Encuentra tu Próximo Auto Eléctrico</h2>
+            <p class="max-w-3xl mx-auto text-lg">
+                El Volvo EX30 ha llegado para redefinir el segmento de los SUVs eléctricos compactos premium. Pero,
+                ¿cómo se compara con la fuerte competencia de marcas como Tesla, BYD y Kia? Esta herramienta interactiva
+                te permite analizar los datos clave para tomar la mejor decisión de compra. Selecciona los modelos que
+                quieres comparar y explora los análisis detallados.
+            </p>
+        </div>
+
+        <section id="comparador" class="mb-16 bg-white p-6 rounded-2xl shadow-lg">
+            <h3 class="text-2xl font-bold mb-6 text-center">Comparador Interactivo</h3>
+            <div class="mb-6">
+                <p class="text-center text-gray-700 mb-4">Selecciona hasta 4 vehículos para una comparación lado a lado:
+                </p>
+                <div id="car-selector" class="flex flex-wrap justify-center gap-3 md:gap-4">
+                </div>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                <div id="comparison-cards" class="grid grid-cols-2 gap-4">
+                </div>
+                <div>
+                    <div class="chart-container">
+                        <canvas id="radarChart"></canvas>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <nav class="flex justify-center space-x-2 md:space-x-4 mb-12 bg-white p-3 rounded-full shadow-md">
+            <button data-target="analisis" class="nav-button active px-4 py-2 rounded-full font-semibold">Análisis
+                Detallado</button>
+            <button data-target="veredicto" class="nav-button px-4 py-2 rounded-full font-semibold">Veredicto y
+                Recomendación</button>
+        </nav>
+
+        <div id="content-container">
+            <section id="analisis" class="content-section space-y-12">
+                <div>
+                    <h3 class="text-2xl font-bold mb-6 text-center text-[#4a69bd]">Rendimiento y Autonomía</h3>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                        <div class="bg-white p-6 rounded-2xl shadow-lg">
+                            <h4 class="font-bold text-lg mb-4 text-center">Autonomía (Rango WLTP)</h4>
+                            <div class="chart-container h-80 md:h-96">
+                                <canvas id="rangeChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-2xl shadow-lg">
+                            <h4 class="font-bold text-lg mb-4 text-center">Tiempo de Carga Rápida (10-80%)</h4>
+                            <div class="chart-container h-80 md:h-96">
+                                <canvas id="chargeChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-2xl font-bold mb-6 text-center text-[#4a69bd]">Costo y Valor a Largo Plazo</h3>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+                        <div class="bg-white p-6 rounded-2xl shadow-lg">
+                            <h4 class="font-bold text-lg mb-4 text-center">Precio Inicial (Versiones de Entrada, MXN)
+                            </h4>
+                            <div class="chart-container h-80 md:h-96">
+                                <canvas id="priceChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="bg-white p-6 rounded-2xl shadow-lg">
+                            <h4 class="font-bold text-lg mb-4 text-center">Garantías y Mantenimiento</h4>
+                            <div id="warranty-info" class="space-y-4 pt-4"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-2xl font-bold mb-6 text-center text-[#4a69bd]">Calidad, Diseño y Tecnología</h3>
+                    <div id="quality-info" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    </div>
+                </div>
+            </section>
+
+            <section id="veredicto" class="content-section hidden">
+                <div class="bg-white p-8 rounded-2xl shadow-lg max-w-4xl mx-auto">
+                    <h3 class="text-3xl font-bold mb-6 text-center text-[#e67e22]">Veredicto Final: ¿Cuál Comprar?</h3>
+                    <p class="text-lg mb-6">
+                        La elección del "mejor" auto eléctrico depende enteramente de tus prioridades. El Volvo EX30 se
+                        posiciona como una opción premium, segura y con un gran diseño a un precio muy competitivo. Sin
+                        embargo, sus rivales ofrecen argumentos muy sólidos en diferentes áreas. Aquí te damos nuestra
+                        recomendación basada en distintos perfiles de comprador.
+                    </p>
+                    <div class="space-y-6">
+                        <div class="border-l-4 border-[#4a69bd] pl-4">
+                            <h4 class="text-xl font-bold">La Opción Inteligente y de Diseño: Volvo EX30</h4>
+                            <p>Si valoras la seguridad, la calidad de materiales (sostenibles), un diseño minimalista
+                                premium y un gran equilibrio entre rendimiento y confort, el EX30 es difícil de superar.
+                                Su precio de entrada lo hace extremadamente atractivo en el segmento premium. Es ideal
+                                para quienes buscan su primer eléctrico de lujo sin pagar el sobreprecio de otras
+                                marcas. Su principal punto a considerar es una autonomía ligeramente menor en su versión
+                                de entrada comparado con algunos rivales.</p>
+                        </div>
+                        <div class="border-l-4 border-[#4a69bd] pl-4">
+                            <h4 class="text-xl font-bold">El Líder en Tecnología y Ecosistema: Tesla Model Y</h4>
+                            <p>Para quien prioriza el rendimiento, la tecnología de punta, el software más pulido del
+                                mercado y el acceso a la red de Superchargers, el Model Y sigue siendo el rey. Ofrece
+                                más espacio interior y una autonomía superior. Es la compra para el entusiasta de la
+                                tecnología que ve el auto como un gadget más y valora la tranquilidad de la mejor
+                                infraestructura de carga. Su costo es mayor y el diseño interior puede ser demasiado
+                                minimalista para algunos.</p>
+                        </div>
+                        <div class="border-l-4 border-[#4a69bd] pl-4">
+                            <h4 class="text-xl font-bold">La Mejor Relación Rango/Precio: BYD Seal</h4>
+                            <p>Aunque es un sedán, su precio lo pone en competencia directa. El Seal ofrece una
+                                autonomía sobresaliente, tecnología de batería innovadora (Blade Battery) y un diseño
+                                muy atractivo por un precio muy competitivo. Es la elección para el comprador pragmático
+                                que busca maximizar los kilómetros por peso invertido sin sacrificar diseño ni
+                                tecnología. Es la amenaza más seria para el resto por su increíble propuesta de valor.
+                            </p>
+                        </div>
+                        <div class="border-l-4 border-[#4a69bd] pl-4">
+                            <h4 class="text-xl font-bold">La Apuesta Segura y Práctica: Kia Niro EV</h4>
+                            <p>El Niro EV es una opción sólida, probada y muy equilibrada. Ofrece un buen rango, un
+                                interior más tradicional y práctico, y una de las mejores garantías del mercado. Es
+                                ideal para quienes hacen la transición desde un auto de combustión y no quieren una
+                                curva de aprendizaje tecnológica tan pronunciada. No es el más rápido ni el más lujoso,
+                                pero es un producto redondo y confiable.</p>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 pt-6 border-t flex flex-col items-center">
+                        <h4 class="text-2xl font-bold text-center mb-4">¿Quieres un Análisis Personalizado?</h4>
+                        <button id="generate-analysis-btn"
+                            class="bg-[#4a69bd] text-white font-bold py-3 px-6 rounded-full shadow-lg hover:bg-opacity-90 transition-all duration-300">
+                            Obtener Recomendación ✨
+                        </button>
+                        <div id="analysis-output" class="mt-6 text-left w-full">
+                            <div id="analysis-loading" class="hidden flex justify-center items-center py-8">
+                                <div class="loading"></div>
+                                <span class="ml-4 text-gray-600">Generando análisis...</span>
+                            </div>
+                            <div id="analysis-content" class="text-gray-700"></div>
+                        </div>
+                    </div>
+
+                    <div class="mt-8 pt-6 border-t">
+                        <h4 class="text-2xl font-bold text-center">En Resumen:</h4>
+                        <ul class="list-disc list-inside mt-4 space-y-2 text-left mx-auto max-w-md">
+                            <li><span class="font-semibold">Para diseño y seguridad premium:</span> Volvo EX30</li>
+                            <li><span class="font-semibold">Para tecnología y la mejor carga:</span> Tesla Model Y</li>
+                            <li><span class="font-semibold">Para máximo rango por tu dinero:</span> BYD Seal</li>
+                            <li><span class="font-semibold">Para una transición fácil y confiable:</span> Kia Niro EV
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <footer class="bg-white mt-16 py-6">
+        <div class="container mx-auto px-6 text-center text-gray-500">
+            <p>&copy; 2025 Analizador de Vehículos. Datos recopilados con fines ilustrativos. Consulta a tu
+                concesionario para obtener información oficial y actualizada.</p>
+        </div>
+    </footer>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const carsData = [
+                {
+                    id: 'volvo_ex30',
+                    name: 'Volvo EX30',
+                    price: 649900,
+                    range: 480,
+                    chargeTime: 27,
+                    power: 428,
+                    warrantyVehicle: 5,
+                    warrantyBattery: 8,
+                    maintenance: 'Cada 2 años o 30,000 km.',
+                    quality: 'Diseño escandinavo minimalista con materiales reciclados de alta calidad. Enfoque total en seguridad. La sensación es decididamente premium.',
+                    selected: true
+                },
+                {
+                    id: 'tesla_model_y',
+                    name: 'Tesla Model Y',
+                    price: 829000,
+                    range: 510,
+                    chargeTime: 25,
+                    power: 299,
+                    warrantyVehicle: 4,
+                    warrantyBattery: 8,
+                    maintenance: 'Bajo demanda, sin calendario fijo.',
+                    quality: 'Líder en software y tecnología de infotenimiento. Interior ultra minimalista. La calidad de ensamble puede ser inconsistente, pero el ecosistema es el mejor.',
+                    selected: true
+                },
+                {
+                    id: 'byd_atto_3',
+                    name: 'BYD Atto 3',
+                    price: 730000,
+                    range: 420,
+                    chargeTime: 30,
+                    power: 201,
+                    warrantyVehicle: 6,
+                    warrantyBattery: 8,
+                    maintenance: 'Cada 1 año o 20,000 km.',
+                    quality: 'Interior con diseño audaz y buena calidad de construcción. La tecnología de batería (Blade) es un punto fuerte en seguridad y durabilidad.',
+                    selected: false
+                },
+                {
+                    id: 'byd_seal',
+                    name: 'BYD Seal',
+                    price: 778800,
+                    range: 570,
+                    chargeTime: 30,
+                    power: 530,
+                    warrantyVehicle: 6,
+                    warrantyBattery: 8,
+                    maintenance: 'Cada 1 año o 20,000 km.',
+                    quality: 'Diseño exterior e interior muy logrado, con materiales que compiten en el segmento premium. Excelente propuesta de valor por su rango y potencia.',
+                    selected: true
+                },
+                {
+                    id: 'kia_niro_ev',
+                    name: 'Kia Niro EV',
+                    price: 750000,
+                    range: 460,
+                    chargeTime: 45,
+                    power: 201,
+                    warrantyVehicle: 7,
+                    warrantyBattery: 8,
+                    maintenance: 'Cada 1 año o 15,000 km.',
+                    quality: 'Un enfoque en la practicidad y la facilidad de uso. Interior más convencional pero bien construido y con buena ergonomía. Es un producto muy racional y confiable.',
+                    selected: false
+                }
+            ];
+
+            let selectedCars = carsData.filter(c => c.selected).map(c => c.id);
+            let radarChartInstance, rangeChartInstance, chargeChartInstance, priceChartInstance;
+
+            const carSelector = document.getElementById('car-selector');
+
+            function init() {
+                setupSelectors();
+                setupNavigation();
+                renderAll();
+            }
+
+            function setupSelectors() {
+                carSelector.innerHTML = '';
+                carsData.forEach(car => {
+                    const checkboxContainer = document.createElement('div');
+                    checkboxContainer.className = 'flex items-center';
+                    const input = document.createElement('input');
+                    input.type = 'checkbox';
+                    input.id = `select-${car.id}`;
+                    input.value = car.id;
+                    input.checked = selectedCars.includes(car.id);
+                    input.className = 'h-5 w-5 rounded border-gray-300 text-[#4a69bd] focus:ring-[#4a69bd] cursor-pointer';
+                    input.addEventListener('change', handleCarSelection);
+
+                    const label = document.createElement('label');
+                    label.htmlFor = `select-${car.id}`;
+                    label.textContent = car.name;
+                    label.className = 'ml-2 text-sm md:text-base font-medium text-gray-700 cursor-pointer';
+
+                    checkboxContainer.appendChild(input);
+                    checkboxContainer.appendChild(label);
+                    carSelector.appendChild(checkboxContainer);
+                });
+            }
+
+            function setupNavigation() {
+                const navButtons = document.querySelectorAll('.nav-button');
+                const contentSections = document.querySelectorAll('.content-section');
+
+                navButtons.forEach(button => {
+                    button.addEventListener('click', () => {
+                        const targetId = button.dataset.target;
+
+                        navButtons.forEach(btn => btn.classList.remove('active'));
+                        button.classList.add('active');
+
+                        contentSections.forEach(section => {
+                            if (section.id === targetId) {
+                                section.classList.remove('hidden');
+                            } else {
+                                section.classList.add('hidden');
+                            }
+                        });
+                    });
+                });
+            }
+
+            function handleCarSelection(event) {
+                const carId = event.target.value;
+                if (event.target.checked) {
+                    if (selectedCars.length < 4) {
+                        selectedCars.push(carId);
+                    } else {
+                        event.target.checked = false;
+                        alert('Puedes seleccionar un máximo de 4 vehículos para comparar.');
+                    }
+                } else {
+                    if (selectedCars.length > 1) {
+                        selectedCars = selectedCars.filter(id => id !== carId);
+                    } else {
+                        event.target.checked = true;
+                        alert('Debes seleccionar al menos un vehículo.');
+                    }
+                }
+                renderComparator();
+            }
+
+            function renderAll() {
+                renderComparator();
+                renderStaticCharts();
+                renderInfoCards();
+            }
+
+            function renderComparator() {
+                const activeCars = carsData.filter(car => selectedCars.includes(car.id));
+                renderComparisonCards(activeCars);
+                renderRadarChart(activeCars);
+            }
+
+            function renderComparisonCards(cars) {
+                const container = document.getElementById('comparison-cards');
+                container.innerHTML = '';
+                cars.forEach(car => {
+                    const card = document.createElement('div');
+                    card.className = 'bg-gray-100 p-4 rounded-lg text-center';
+                    card.innerHTML = `
+                <h4 class="font-bold text-sm md:text-base text-[#4a69bd]">${car.name}</h4>
+                <p class="text-xl md:text-2xl font-bold text-[#2c3e50]">$${car.price.toLocaleString('es-MX')}</p>
+                <p class="text-xs md:text-sm text-gray-600">Precio Inicial</p>
+                <p class="text-xl md:text-2xl font-bold text-[#2c3e50] mt-2">${car.range} km</p>
+                <p class="text-xs md:text-sm text-gray-600">Autonomía</p>
+            `;
+                    container.appendChild(card);
+                });
+            }
+
+            function renderRadarChart(cars) {
+                const ctx = document.getElementById('radarChart').getContext('2d');
+                const maxValues = {
+                    price: Math.max(...carsData.map(c => c.price)),
+                    range: Math.max(...carsData.map(c => c.range)),
+                    power: Math.max(...carsData.map(c => c.power)),
+                    chargeTime: Math.max(...carsData.map(c => c.chargeTime)),
+                    warrantyVehicle: Math.max(...carsData.map(c => c.warrantyVehicle)),
+                };
+
+                const datasets = cars.map((car, index) => {
+                    const colors = ['rgba(74, 105, 189, 0.7)', 'rgba(230, 126, 34, 0.7)', 'rgba(46, 204, 113, 0.7)', 'rgba(155, 89, 182, 0.7)'];
+                    return {
+                        label: car.name,
+                        data: [
+                            (maxValues.price - car.price) / maxValues.price * 100,
+                            car.range / maxValues.range * 100,
+                            car.power / maxValues.power * 100,
+                            (maxValues.chargeTime - car.chargeTime) / maxValues.chargeTime * 100,
+                            car.warrantyVehicle / maxValues.warrantyVehicle * 100
+                        ],
+                        backgroundColor: colors[index].replace('0.7', '0.2'),
+                        borderColor: colors[index],
+                        pointBackgroundColor: colors[index],
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: colors[index]
+                    };
+                });
+
+                if (radarChartInstance) {
+                    radarChartInstance.destroy();
+                }
+
+                radarChartInstance = new Chart(ctx, {
+                    type: 'radar',
+                    data: {
+                        labels: ['Precio (Invertido)', 'Autonomía', 'Potencia', 'Carga Rápida', 'Garantía'],
+                        datasets: datasets
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        scales: {
+                            r: {
+                                angleLines: { display: true },
+                                suggestedMin: 0,
+                                suggestedMax: 100,
+                                ticks: { display: false },
+                                pointLabels: {
+                                    font: { size: 11, weight: 'bold' }
+                                }
+                            }
+                        },
+                        plugins: {
+                            legend: {
+                                position: 'top',
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (context) {
+                                        let label = context.dataset.label || '';
+                                        if (label) {
+                                            label += ': ';
+                                        }
+                                        if (context.parsed.r !== null) {
+                                            label += Math.round(context.parsed.r) + ' (normalizado)';
+                                        }
+                                        return label;
+                                    }
+                                }
+                            }
+                        }
+                    },
+                });
+            }
+
+            function renderStaticCharts() {
+                const sortedByRange = [...carsData].sort((a, b) => b.range - a.range);
+                const sortedByCharge = [...carsData].sort((a, b) => a.chargeTime - b.chargeTime);
+                const sortedByPrice = [...carsData].sort((a, b) => a.price - b.price);
+
+                rangeChartInstance = createBarChart(
+                    'rangeChart',
+                    sortedByRange.map(c => c.name),
+                    sortedByRange.map(c => c.range),
+                    'Autonomía (km)',
+                    '#4a69bd'
+                );
+                chargeChartInstance = createBarChart(
+                    'chargeChart',
+                    sortedByCharge.map(c => c.name),
+                    sortedByCharge.map(c => c.chargeTime),
+                    'Minutos',
+                    '#e67e22'
+                );
+                priceChartInstance = createBarChart(
+                    'priceChart',
+                    sortedByPrice.map(c => c.name),
+                    sortedByPrice.map(c => c.price),
+                    'Precio (MXN)',
+                    '#27ae60',
+                    true
+                );
+            }
+
+            function createBarChart(canvasId, labels, data, label, color, formatCurrency = false) {
+                const ctx = document.getElementById(canvasId).getContext('2d');
+                return new Chart(ctx, {
+                    type: 'bar',
+                    data: {
+                        labels: labels,
+                        datasets: [{
+                            label: label,
+                            data: data,
+                            backgroundColor: color,
+                            borderColor: color,
+                            borderWidth: 1
+                        }]
+                    },
+                    options: {
+                        indexAxis: 'y',
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: {
+                            legend: {
+                                display: false
+                            },
+                            tooltip: {
+                                callbacks: {
+                                    label: function (context) {
+                                        let value = context.raw;
+                                        if (formatCurrency) {
+                                            return `$${value.toLocaleString('es-MX')}`;
+                                        }
+                                        return `${value}`;
+                                    }
+                                }
+                            }
+                        },
+                        scales: {
+                            x: {
+                                beginAtZero: true,
+                                ticks: {
+                                    callback: function (value) {
+                                        if (formatCurrency) {
+                                            return `$${value / 1000}k`;
+                                        }
+                                        return value;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            function renderInfoCards() {
+                const warrantyContainer = document.getElementById('warranty-info');
+                const qualityContainer = document.getElementById('quality-info');
+                warrantyContainer.innerHTML = '';
+                qualityContainer.innerHTML = '';
+
+                carsData.forEach(car => {
+                    const warrantyCard = document.createElement('div');
+                    warrantyCard.className = 'border-l-4 border-gray-200 pl-4 mb-3';
+                    warrantyCard.innerHTML = `
+                <h5 class="font-bold text-[#4a69bd]">${car.name}</h5>
+                <p><span class="font-semibold">Vehículo:</span> ${car.warrantyVehicle} años.</p>
+                <p><span class="font-semibold">Batería:</span> ${car.warrantyBattery} años.</p>
+                <p><span class="font-semibold">Mantenimiento:</span> ${car.maintenance}</p>
+            `;
+                    warrantyContainer.appendChild(warrantyCard);
+
+                    const qualityCard = document.createElement('div');
+                    qualityCard.className = 'bg-white p-6 rounded-xl shadow-md flex flex-col';
+                    qualityCard.innerHTML = `
+                <h4 class="text-xl font-bold mb-3 text-[#4a69bd]">${car.name}</h4>
+                <p class="text-gray-700 flex-grow">${car.quality}</p>
+            `;
+                    qualityContainer.appendChild(qualityCard);
+                });
+            }
+
+            const generateBtn = document.getElementById('generate-analysis-btn');
+            const analysisLoading = document.getElementById('analysis-loading');
+            const analysisContent = document.getElementById('analysis-content');
+
+            generateBtn.addEventListener('click', async () => {
+                analysisContent.innerHTML = '';
+                analysisLoading.classList.remove('hidden');
+                generateBtn.disabled = true;
+
+                const activeCars = carsData.filter(car => selectedCars.includes(car.id));
+                const carsText = activeCars.map(car => {
+                    return `
+            - **${car.name}**:
+                - Precio: $${car.price.toLocaleString('es-MX')}
+                - Autonomía: ${car.range} km
+                - Potencia: ${car.power} HP
+                - Garantía del vehículo: ${car.warrantyVehicle} años
+                - Mantenimiento: ${car.maintenance}
+                - Calidad: ${car.quality}
+            `;
+                }).join('\n');
+
+                const userQuery = `Analiza y compara los siguientes vehículos eléctricos basados en sus características, y da una recomendación de cuál sería mejor comprar para un usuario en México. Usa los siguientes datos para tu análisis:\n\n${carsText}\n\nEscribe el análisis en español y en formato Markdown. Sé directo, conciso y profesional.`;
+
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+                const payload = {
+                    contents: [{ parts: [{ text: userQuery }] }],
+                    tools: [{ "google_search": {} }],
+                    systemInstruction: {
+                        parts: [{ text: "Actúa como un experto en el mercado de autos eléctricos de México. Proporciona un análisis comparativo y una recomendación de compra basada en los datos proporcionados. El análisis debe ser objetivo y basarse únicamente en la información dada." }]
+                    },
+                };
+
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        const error = await response.json();
+                        throw new Error(`Error en la API: ${error.error.message}`);
+                    }
+
+                    const result = await response.json();
+                    const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                    if (text) {
+                        analysisContent.innerHTML = formatMarkdown(text);
+                    } else {
+                        analysisContent.innerHTML = '<p class="text-red-500">No se pudo generar el análisis. Intenta de nuevo.</p>';
+                    }
+
+                } catch (error) {
+                    analysisContent.innerHTML = `<p class="text-red-500">Ocurrió un error: ${error.message}</p>`;
+                } finally {
+                    analysisLoading.classList.add('hidden');
+                    generateBtn.disabled = false;
+                }
+            });
+
+            function formatMarkdown(text) {
+                let html = text
+                    .replace(/^###\s*(.*)$/gm, '<h3>$1</h3>')
+                    .replace(/^##\s*(.*)$/gm, '<h2>$1</h2>')
+                    .replace(/^#\s*(.*)$/gm, '<h1>$1</h1>')
+                    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+                    .replace(/\*(.*?)\*/g, '<em>$1</em>')
+                    .replace(/^-/gm, '<p class="ml-4">-');
+                return html;
+            }
+
+            init();
+        });
+    </script>
+</body>
+
+</html>
